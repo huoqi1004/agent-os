@@ -1,0 +1,35 @@
+# Agent OS Backend Requirements
+
+# === Core ===
+fastapi>=0.115.0
+uvicorn[standard]>=0.34.0
+websockets>=13.0
+pydantic>=2.10.0
+pyyaml>=6.0
+
+# === LLM ===
+openai>=1.58.0
+
+# === Automation (cross-platform) ===
+pyautogui>=0.9.54
+pyperclip>=1.9.0
+Pillow>=11.0.0
+
+# === Memory ===
+sentence-transformers>=3.0.0
+
+# === Voice ===
+faster-whisper>=1.1.0
+edge-tts>=6.1.0
+
+# === Browser Automation ===
+playwright>=1.49.0
+
+# === Windows only ===
+pywin32>=308; sys_platform == "win32"
+uiautomation>=2.0; sys_platform == "win32"
+pywinauto>=0.6.8; sys_platform == "win32"
+
+# === Linux only ===
+pyatspi2>=2.46.0; sys_platform == "linux"
+python-xlib>=0.33; sys_platform == "linux"

@@ -1,0 +1,11 @@
+# Agent OS Frontend Requirements
+
+PySide6>=6.8.0
+websockets>=13.0
+pyaudio>=0.2.14
+
+# === Windows only ===
+keyboard>=0.13.5; sys_platform == "win32"
+
+# === Linux only ===
+pynput>=1.7.0; sys_platform == "linux"

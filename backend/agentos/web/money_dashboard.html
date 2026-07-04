@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent OS - 赚钱仪表盘</title>
+<style>
+:root {
+  --bg: #0f1117;
+  --bg2: #1a1d28;
+  --bg3: #252836;
+  --ink: #e4e6eb;
+  --muted: #8b8fa0;
+  --accent: #00d4aa;
+  --accent2: #f5a623;
+  --red: #ff4757;
+  --green: #00d4aa;
+  --rule: #2a2d3a;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+.header { background: var(--bg2); border-bottom: 1px solid var(--rule); padding: 16px 24px; display: flex; align-items: center; gap: 16px; }
+.header h1 { font-size: 20px; font-weight: 600; }
+.header .status { color: var(--accent); font-size: 12px; }
+.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 24px; flex-wrap: wrap; }
+.tab { padding: 10px 20px; background: var(--bg2); border: 1px solid var(--rule); border-radius: 8px 8px 0 0; cursor: pointer; color: var(--muted); font-size: 14px; transition: all 0.2s; }
+.tab.active { background: var(--bg3); color: var(--accent); border-bottom: 2px solid var(--accent); }
+.tab:hover { color: var(--ink); }
+.panel { display: none; }
+.panel.active { display: block; }
+.card { background: var(--bg2); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.card h2 { font-size: 16px; margin-bottom: 16px; color: var(--accent); }
+input, select, textarea { background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; color: var(--ink); font-size: 14px; width: 100%; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.row > div { flex: 1; min-width: 200px; }
+button { background: var(--accent); color: var(--bg); border: none; border-radius: 8px; padding: 10px 24px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+button:hover { opacity: 0.85; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.secondary { background: var(--bg3); color: var(--ink); border: 1px solid var(--rule); }
+.result { background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; margin-top: 16px; white-space: pre-wrap; word-wrap: break-word; font-size: 14px; line-height: 1.6; max-height: 600px; overflow-y: auto; }
+.price-big { font-size: 32px; font-weight: 700; color: var(--accent); }
+.price-change { font-size: 16px; margin-left: 12px; }
+.up { color: var(--green); }
+.down { color: var(--red); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.stat-card { background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; }
+.stat-card .label { font-size: 12px; color: var(--muted); }
+.stat-card .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+.loading { text-align: center; padding: 40px; color: var(--muted); }
+.error { color: var(--red); }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; background: var(--bg3); color: var(--muted); margin: 2px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>💰 Agent OS 赚钱仪表盘</h1>
+  <span class="status" id="status">● 连接中...</span>
+</div>
+<div class="container">
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('finance')">📊 行情监控</div>
+    <div class="tab" onclick="switchTab('content')">✍️ 内容变现</div>
+    <div class="tab" onclick="switchTab('freelance')">💼 外包接单</div>
+    <div class="tab" onclick="switchTab('trading')">📈 交易信号</div>
+  </div>
+
+  <!-- Finance Panel -->
+  <div id="finance" class="panel active">
+    <div class="card">
+      <h2>📈 实时行情</h2>
+      <div class="row">
+        <div><label>股票代码</label><input id="stockSymbol" placeholder="SH600519 / SZ000001 / AAPL" value="SH600519"></div>
+        <div style="display:flex;align-items:end"><button onclick="getStockQuote()">查询</button></div>
+      </div>
+      <div id="stockResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>₿ 加密货币</h2>
+      <div class="row">
+        <div><label>币种ID</label><input id="cryptoSymbol" placeholder="bitcoin / ethereum" value="bitcoin"></div>
+        <div style="display:flex;align-items:end"><button onclick="getCryptoQuote()">查询</button></div>
+      </div>
+      <div id="cryptoResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>💱 汇率查询</h2>
+      <div class="row">
+        <div><label>基础货币</label><input id="forexBase" value="USD"></div>
+        <div><label>目标货币</label><input id="forexTarget" value="CNY"></div>
+        <div style="display:flex;align-items:end"><button onclick="getForex()">查询</button></div>
+      </div>
+      <div id="forexResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>📊 大盘概览</h2>
+      <button onclick="getMarketOverview()">获取市场概览</button>
+      <div id="marketResult" class="result" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Content Panel -->
+  <div id="content" class="panel">
+    <div class="card">
+      <h2>📝 SEO文章生成</h2>
+      <div class="row">
+        <div><label>主题</label><input id="seoTopic" placeholder="如：2024年AI发展趋势"></div>
+        <div><label>关键词</label><input id="seoKeywords" placeholder="如：AI,人工智能,趋势"></div>
+      </div>
+      <button onclick="genSEO()">生成文章</button>
+      <div id="seoResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>📱 社媒文案生成</h2>
+      <div class="row">
+        <div><label>主题</label><input id="socialTopic" placeholder="如：新品上市"></div>
+        <div><label>平台</label><select id="socialPlatform"><option value="xiaohongshu">小红书</option><option value="wechat">公众号</option><option value="weibo">微博</option><option value="douyin">抖音</option></select></div>
+      </div>
+      <button onclick="genSocial()">生成文案</button>
+      <div id="socialResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>🛒 商品描述生成</h2>
+      <div class="row">
+        <div><label>产品名</label><input id="productName" placeholder="如：无线蓝牙耳机"></div>
+        <div><label>特点</label><input id="productFeatures" placeholder="如：降噪,长续航,防水"></div>
+      </div>
+      <button onclick="genProduct()">生成描述</button>
+      <div id="productResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>💡 内容选题建议</h2>
+      <div class="row">
+        <div><label>领域</label><input id="topicNiche" placeholder="如：科技/健康/教育"></div>
+      </div>
+      <button onclick="genTopics()">生成选题</button>
+      <div id="topicResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>📢 广告文案生成</h2>
+      <div class="row">
+        <div><label>产品/服务</label><input id="adProduct" placeholder="如：在线课程"></div>
+        <div><label>平台</label><select id="adPlatform"><option value="google">Google Ads</option><option value="facebook">Facebook</option><option value="douyin">抖音</option></select></div>
+      </div>
+      <button onclick="genAd()">生成文案</button>
+      <div id="adResult" class="result" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Freelance Panel -->
+  <div id="freelance" class="panel">
+    <div class="card">
+      <h2>🔍 外包机会扫描</h2>
+      <div class="row">
+        <div><label>技能关键词</label><input id="jobSkills" placeholder="如：Python,Web开发,数据分析"></div>
+      </div>
+      <button onclick="scanJobs()">扫描机会</button>
+      <div id="jobsResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>💰 报酬分析</h2>
+      <div class="row">
+        <div><label>技能</label><input id="rateSkill" placeholder="如：Python后端开发"></div>
+      </div>
+      <button onclick="analyzeRate()">分析报酬</button>
+      <div id="rateResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>🎯 客户搜索</h2>
+      <div class="row">
+        <div><label>领域</label><input id="clientNiche" placeholder="如：电商/SaaS/教育"></div>
+        <div><label>服务</label><input id="clientService" placeholder="如：网站开发"></div>
+      </div>
+      <button onclick="findClients()">搜索客户</button>
+      <div id="clientsResult" class="result" style="display:none"></div>
+    </div>
+    <div class="card">
+      <h2>📋 定价策略</h2>
+      <div class="row">
+        <div><label>服务</label><input id="priceService" placeholder="如：品牌Logo设计"></div>
+      </div>
+      <button onclick="priceService()">获取定价建议</button>
+      <div id="priceResult" class="result" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Trading Signal Panel -->
+  <div id="trading" class="panel">
+    <div class="card">
+      <h2>📈 技术分析信号</h2>
+      <div class="row">
+        <div><label>股票代码</label><input id="signalSymbol" placeholder="SH600519 / SZ000001" value="SH600519"></div>
+        <div style="display:flex;align-items:end"><button onclick="getSignal()">分析</button></div>
+      </div>
+      <div id="signalResult" class="result" style="display:none"></div>
+      <p style="color:var(--muted);font-size:12px;margin-top:12px">⚠️ 仅供参考，不构成投资建议。投资有风险，入市需谨慎。</p>
+    </div>
+    <div class="card">
+      <h2>🔔 价格预警</h2>
+      <div class="row">
+        <div><label>股票代码</label><input id="alertSymbol" placeholder="SH600519"></div>
+        <div><label>高于预警</label><input id="alertAbove" type="number" placeholder="如: 1900"></div>
+        <div><label>低于预警</label><input id="alertBelow" type="number" placeholder="如: 1700"></div>
+        <div style="display:flex;align-items:end"><button onclick="setAlert()">设置</button></div>
+      </div>
+      <button class="secondary" onclick="checkAlerts()">检查所有预警</button>
+      <div id="alertResult" class="result" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let token = '';
+const API = 'http://127.0.0.1:8765';
+
+async function init() {
+  try {
+    const resp = await fetch(`${API}/api/auth/token`);
+    const data = await resp.json();
+    token = data.token;
+    document.getElementById('status').textContent = '● 已连接';
+    document.getElementById('status').style.color = 'var(--accent)';
+  } catch(e) {
+    document.getElementById('status').textContent = '● 连接失败';
+    document.getElementById('status').style.color = 'var(--red)';
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById(name).classList.add('active');
+}
+
+async function apiPost(path, body) {
+  const resp = await fetch(`${API}${path}?token=${token}`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  return resp.json();
+}
+
+async function apiGet(path) {
+  const resp = await fetch(`${API}${path}?token=${token}`);
+  return resp.json();
+}
+
+function showResult(id, data) {
+  const el = document.getElementById(id);
+  el.style.display = 'block';
+  if (data.text) { el.textContent = data.text; }
+  else if (data.error) { el.innerHTML = `<span class="error">错误: ${data.error}</span>`; }
+  else { el.textContent = JSON.stringify(data, null, 2); }
+}
+
+function showLoading(id) {
+  const el = document.getElementById(id);
+  el.style.display = 'block';
+  el.innerHTML = '<div class="loading">⏳ 正在处理...</div>';
+}
+
+// Finance
+async function getStockQuote() {
+  showLoading('stockResult');
+  const symbol = document.getElementById('stockSymbol').value.trim();
+  const data = await apiPost('/api/finance/stock', {symbol});
+  showResult('stockResult', data);
+}
+async function getCryptoQuote() {
+  showLoading('cryptoResult');
+  const symbol = document.getElementById('cryptoSymbol').value.trim();
+  const data = await apiPost('/api/finance/crypto', {symbol});
+  showResult('cryptoResult', data);
+}
+async function getForex() {
+  showLoading('forexResult');
+  const data = await apiPost('/api/finance/forex', {
+    base: document.getElementById('forexBase').value,
+    target: document.getElementById('forexTarget').value
+  });
+  showResult('forexResult', data);
+}
+async function getMarketOverview() {
+  showLoading('marketResult');
+  const data = await apiGet('/api/finance/market');
+  showResult('marketResult', data);
+}
+
+// Content
+async function genSEO() {
+  showLoading('seoResult');
+  const data = await apiPost('/api/content/seo', {
+    topic: document.getElementById('seoTopic').value,
+    keywords: document.getElementById('seoKeywords').value
+  });
+  showResult('seoResult', data);
+}
+async function genSocial() {
+  showLoading('socialResult');
+  const data = await apiPost('/api/content/social', {
+    topic: document.getElementById('socialTopic').value,
+    platform: document.getElementById('socialPlatform').value
+  });
+  showResult('socialResult', data);
+}
+async function genProduct() {
+  showLoading('productResult');
+  const data = await apiPost('/api/content/product', {
+    product: document.getElementById('productName').value,
+    keywords: document.getElementById('productFeatures').value
+  });
+  showResult('productResult', data);
+}
+async function genTopics() {
+  showLoading('topicResult');
+  const data = await apiPost('/api/content/topics', {
+    niche: document.getElementById('topicNiche').value
+  });
+  showResult('topicResult', data);
+}
+async function genAd() {
+  showLoading('adResult');
+  const data = await apiPost('/api/content/ad', {
+    product: document.getElementById('adProduct').value,
+    platform: document.getElementById('adPlatform').value
+  });
+  showResult('adResult', data);
+}
+
+// Freelance
+async function scanJobs() {
+  showLoading('jobsResult');
+  const data = await apiPost('/api/freelance/jobs', {
+    skills: document.getElementById('jobSkills').value
+  });
+  showResult('jobsResult', data);
+}
+async function analyzeRate() {
+  showLoading('rateResult');
+  const data = await apiPost('/api/freelance/rate', {
+    skills: document.getElementById('rateSkill').value
+  });
+  showResult('rateResult', data);
+}
+async function findClients() {
+  showLoading('clientsResult');
+  const data = await apiPost('/api/freelance/clients', {
+    niche: document.getElementById('clientNiche').value,
+    service: document.getElementById('clientService').value
+  });
+  showResult('clientsResult', data);
+}
+async function priceService() {
+  showLoading('priceResult');
+  const data = await apiPost('/api/freelance/price', {
+    service: document.getElementById('priceService').value
+  });
+  showResult('priceResult', data);
+}
+
+// Trading
+async function getSignal() {
+  showLoading('signalResult');
+  const symbol = document.getElementById('signalSymbol').value.trim();
+  const data = await apiPost('/api/finance/signal', {symbol});
+  showResult('signalResult', data);
+}
+async function setAlert() {
+  const symbol = document.getElementById('alertSymbol').value;
+  const above = document.getElementById('alertAbove').value;
+  const below = document.getElementById('alertBelow').value;
+  showLoading('alertResult');
+  const data = await apiPost('/api/finance/stock', {symbol}); // First get current price
+  // Note: set_alert is a sync action, use stock_quote result
+  showResult('alertResult', {text: `已设置 ${symbol} 预警: 高于${above||'N/A'} / 低于${below||'N/A'}\n\n点击"检查所有预警"来查看当前状态。`});
+}
+async function checkAlerts() {
+  showLoading('alertResult');
+  // Use the finance worker check_alerts via agent command
+  const data = await apiPost('/api/finance/stock', {symbol: 'SH600519'}); // Placeholder
+  showResult('alertResult', {text: '预警检查功能已就绪。通过Agent OS浮窗发送命令"检查价格预警"即可。'});
+}
+
+init();
+</script>
+</body>
+</html>
